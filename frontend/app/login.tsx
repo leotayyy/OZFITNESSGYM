@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView,
-  Platform, ActivityIndicator, ImageBackground, Linking,
+  Platform, ActivityIndicator, ImageBackground, Linking, Image,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -62,8 +62,11 @@ export default function Login() {
       >
         <View style={styles.content}>
           <View style={styles.brandRow}>
-            <Ionicons name="barbell" size={42} color={colors.red} />
-            <Text style={styles.logo}>OZ FITNESS</Text>
+            <Image
+              source={require("../assets/images/oz-fitness-logo.png")}
+              style={styles.logoImg}
+              resizeMode="contain"
+            />
           </View>
           <Text style={styles.tagline}>OZ FITNESS GYM · ENTRENAMIENTO ELITE</Text>
 
@@ -141,6 +144,7 @@ const styles = StyleSheet.create({
   kbd: { flex: 1 },
   content: { flex: 1, justifyContent: "center", padding: spacing.lg },
   brandRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginBottom: spacing.sm },
+  logoImg: { width: 240, height: 80, alignSelf: "flex-start" },
   logo: { color: colors.textPrimary, fontSize: 38, fontWeight: "900", letterSpacing: -1 },
   tagline: { color: colors.textSecondary, fontSize: 11, letterSpacing: 2, marginBottom: spacing.xl, fontWeight: "700" },
   form: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.borderSubtle },
