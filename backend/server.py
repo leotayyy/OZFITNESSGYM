@@ -208,6 +208,34 @@ async def me(user: dict = Depends(get_current_user)):
     return user_to_out(user)
 
 
+class ChangeCredentialsRequest(BaseModel):
+    current_password: str
+    new_username: Optional[str] = None
+    new_password: Optional[str] = None
+
+@api_router.post("/auth/change-credentials")
+async def change_credentials(body: ChangeCredentialsRequest, user: dict = Depends(get_current_user)):
+    if not verify_pw(body.current_password, user["password_hash"]):
+        raise HTTPException(status_code=401, detail="Contraseña actual incorrecta")
+    update = {}
+    new_username = (body.new_username or "").strip().lower()
+    if new_username and new_username != user["username"]:
+        existing = await db.users.find_one({"username": new_username})
+        if existing:
+            raise HTTPException(status_code=400, detail="Ese usuario ya existe")
+        update["username"] = new_username
+    if body.new_password:
+        if len(body.new_password) < 4:
+            raise HTTPException(status_code=400, detail="La contraseña debe tener al menos 4 caracteres")
+        update["password_hash"] = hash_pw(body.new_password)
+    if not update:
+        raise HTTPException(status_code=400, detail="No hay cambios para guardar")
+    await db.users.update_one({"id": user["id"]}, {"$set": update})
+    final_username = update.get("username", user["username"])
+    new_token = create_token(final_username, user["role"])
+    return {"ok": True, "access_token": new_token, "username": final_username}
+
+
 # ============ ADMIN: USERS ============
 @api_router.get("/users", response_model=List[UserOut])
 async def list_users(search: Optional[str] = None, _: dict = Depends(require_admin)):
