@@ -86,7 +86,7 @@ class RoutineCreate(BaseModel):
     name: str
     description: Optional[str] = None
     level: Literal["Beginner", "Intermediate", "Advanced"]
-    split: Literal["Push", "Pull", "Legs", "Upper", "Lower", "Full Body", "Calisthenics Skills"]
+    split: Literal["Pecho", "Espalda", "Hombros", "Bíceps", "Tríceps", "Piernas", "Abdomen", "Full Body"]
     image_url: Optional[str] = None
     exercises: List[Exercise] = []
 
@@ -367,7 +367,7 @@ async def delete_routine(routine_id: str, _: dict = Depends(require_admin)):
 
 # ============ SEED ============
 async def seed_data():
-    # Admin
+    # Admin only (idempotent)
     if not await db.users.find_one({"username": "admin"}):
         await db.users.insert_one({
             "id": str(uuid.uuid4()),
@@ -379,144 +379,6 @@ async def seed_data():
             "created_at": datetime.now(timezone.utc).isoformat(),
         })
         logging.info("Admin seeded")
-
-    # Sample clients
-    sample_clients = [
-        ("carlos", "Carlos Mendez", "monthly", 25),
-        ("maria", "Maria Lopez", "yearly", 200),
-        ("juan", "Juan Perez", "weekly", 3),
-        ("ana", "Ana Garcia", "monthly", -5),  # expired
-        ("luis", "Luis Ramirez", "monthly", 12),
-    ]
-    for username, full_name, mtype, days_left in sample_clients:
-        if not await db.users.find_one({"username": username}):
-            exp = (datetime.now(timezone.utc) + timedelta(days=days_left)).isoformat()
-            await db.users.insert_one({
-                "id": str(uuid.uuid4()),
-                "username": username,
-                "password_hash": hash_pw("1234"),
-                "full_name": full_name,
-                "role": "client",
-                "membership_type": mtype,
-                "membership_expiration_date": exp,
-                "is_active": True,
-                "created_at": datetime.now(timezone.utc).isoformat(),
-            })
-
-    # Sample routines if none exist
-    if await db.routines.count_documents({}) == 0:
-        # Using fitness GIFs from public sources as exercise demos (Hevy-style looping clips)
-        def ex(name, sets, reps, rest, video, notes=""):
-            return {
-                "id": str(uuid.uuid4()),
-                "name": name, "sets": sets, "reps": reps, "rest_seconds": rest,
-                "video_url": video, "notes": notes,
-            }
-
-        # Reliable exercise demo images from Unsplash (Hevy-style cards — static images per exercise)
-        videos = {
-            "bench": "https://images.unsplash.com/photo-1532029837206-abbe2b7620e3?w=400",
-            "ohp": "https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=400",
-            "squat": "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=400",
-            "deadlift": "https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=400",
-            "pullup": "https://images.unsplash.com/photo-1598266663439-2056e6900366?w=400",
-            "row": "https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?w=400",
-            "curl": "https://images.unsplash.com/photo-1581009137042-c552e485697a?w=400",
-            "pushup": "https://images.unsplash.com/photo-1530021232320-687d8e3dba54?w=400",
-            "lunge": "https://images.unsplash.com/photo-1434596922112-19c563067271?w=400",
-            "plank": "https://images.unsplash.com/photo-1601422407692-ec4eeec1d9b3?w=400",
-            "muscleup": "https://images.unsplash.com/photo-1599058917212-d750089bc07e?w=400",
-            "lpullover": "https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=400",
-        }
-
-        routines = [
-            {
-                "name": "Push Power",
-                "description": "Pecho, hombros y tríceps. Día de empuje pesado.",
-                "level": "Intermediate", "split": "Push",
-                "image_url": "https://images.unsplash.com/photo-1613845205719-8c87760ab728?w=600",
-                "exercises": [
-                    ex("Press Banca", 4, "8-10", 90, videos["bench"], "Mantén escápulas retraídas"),
-                    ex("Press Militar", 4, "8-10", 90, videos["ohp"]),
-                    ex("Flexiones", 3, "12-15", 60, videos["pushup"]),
-                    ex("Fondos en paralelas", 3, "10", 75, videos["pushup"]),
-                ],
-            },
-            {
-                "name": "Pull Strength",
-                "description": "Espalda y bíceps. Tracción horizontal y vertical.",
-                "level": "Intermediate", "split": "Pull",
-                "image_url": "https://images.unsplash.com/photo-1574680096145-d05b474e2155?w=600",
-                "exercises": [
-                    ex("Dominadas", 4, "6-10", 90, videos["pullup"], "Agarre prono"),
-                    ex("Remo con barra", 4, "8-10", 90, videos["row"]),
-                    ex("Curl con barra", 3, "10-12", 60, videos["curl"]),
-                    ex("Pullover", 3, "12", 60, videos["lpullover"]),
-                ],
-            },
-            {
-                "name": "Leg Day Brutal",
-                "description": "Piernas completo. Cuádriceps, glúteos e isquios.",
-                "level": "Advanced", "split": "Legs",
-                "image_url": "https://images.unsplash.com/photo-1574679626212-7d11aa571832?w=600",
-                "exercises": [
-                    ex("Sentadilla", 5, "5", 120, videos["squat"], "Profundidad completa"),
-                    ex("Peso muerto rumano", 4, "8", 120, videos["deadlift"]),
-                    ex("Zancadas", 3, "12 cada lado", 60, videos["lunge"]),
-                ],
-            },
-            {
-                "name": "Beginner Full Body",
-                "description": "Rutina de cuerpo completo para principiantes.",
-                "level": "Beginner", "split": "Full Body",
-                "image_url": "https://images.unsplash.com/photo-1578762560042-46ad127c95ea?w=600",
-                "exercises": [
-                    ex("Sentadilla con peso corporal", 3, "12", 60, videos["squat"]),
-                    ex("Flexiones rodillas", 3, "10", 60, videos["pushup"]),
-                    ex("Remo con mancuerna", 3, "10", 60, videos["row"]),
-                    ex("Plancha", 3, "30s", 45, videos["plank"]),
-                ],
-            },
-            {
-                "name": "Upper Body Hypertrophy",
-                "description": "Volumen para tren superior.",
-                "level": "Intermediate", "split": "Upper",
-                "image_url": "https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=600",
-                "exercises": [
-                    ex("Press banca inclinado", 4, "8-10", 90, videos["bench"]),
-                    ex("Remo en T", 4, "10", 75, videos["row"]),
-                    ex("Press hombro mancuernas", 3, "10-12", 60, videos["ohp"]),
-                    ex("Curl bíceps", 3, "12", 45, videos["curl"]),
-                ],
-            },
-            {
-                "name": "Calisthenics Skills",
-                "description": "Trabajo de habilidades calisténicas avanzadas.",
-                "level": "Advanced", "split": "Calisthenics Skills",
-                "image_url": "https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=600",
-                "exercises": [
-                    ex("Muscle Up", 5, "3-5", 120, videos["muscleup"], "Explosivo"),
-                    ex("Dominadas con peso", 4, "6", 120, videos["pullup"]),
-                    ex("Plancha L-sit", 4, "20s", 90, videos["plank"]),
-                ],
-            },
-            {
-                "name": "Lower Body Power",
-                "description": "Fuerza explosiva tren inferior.",
-                "level": "Advanced", "split": "Lower",
-                "image_url": "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=600",
-                "exercises": [
-                    ex("Sentadilla pesada", 5, "5", 180, videos["squat"]),
-                    ex("Peso muerto", 4, "5", 180, videos["deadlift"]),
-                    ex("Zancadas búlgaras", 3, "10", 90, videos["lunge"]),
-                ],
-            },
-        ]
-        for r in routines:
-            r["id"] = str(uuid.uuid4())
-            r["created_at"] = datetime.now(timezone.utc).isoformat()
-            await db.routines.insert_one(r.copy())
-        logging.info(f"Seeded {len(routines)} routines")
 
 
 # ============ APP ============

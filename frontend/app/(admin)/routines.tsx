@@ -9,7 +9,7 @@ import { api } from "../../src/api";
 import { colors, spacing, radius } from "../../src/theme";
 
 const LEVELS = ["Beginner", "Intermediate", "Advanced"] as const;
-const SPLITS = ["Push", "Pull", "Legs", "Upper", "Lower", "Full Body", "Calisthenics Skills"] as const;
+const SPLITS = ["Pecho", "Espalda", "Hombros", "Bíceps", "Tríceps", "Piernas", "Abdomen", "Full Body"] as const;
 
 type Exercise = { id?: string; name: string; sets: number; reps: string; rest_seconds: number; video_url?: string; notes?: string };
 type Routine = {
@@ -26,7 +26,7 @@ export default function Routines() {
   const [name, setName] = useState("");
   const [desc, setDesc] = useState("");
   const [level, setLevel] = useState<typeof LEVELS[number]>("Intermediate");
-  const [split, setSplit] = useState<typeof SPLITS[number]>("Push");
+  const [split, setSplit] = useState<typeof SPLITS[number]>("Pecho");
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [saving, setSaving] = useState(false);
 
