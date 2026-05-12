@@ -1,0 +1,221 @@
+{
+  "theme": "DARK",
+  "archetype": "2 (The Performance Pro)",
+  "design_philosophy": {
+    "core_principles": [
+      "Tactical Minimalism: Flat surfaces, 1px sharp borders, zero soft shadows. Everything feels like a command center.",
+      "High Visibility: Deep obsidian backgrounds with striking pure white text and electric crimson triggers.",
+      "Data Density: Hevy-style UI. Maximize screen real estate for workout data without feeling cluttered.",
+      "Fluid Motion: Micro-interactions on taps, smooth screen transitions, looping video integration."
+    ],
+    "emotion": "Elite, Focused, Unforgiving, Premium"
+  },
+  "colors": {
+    "background": {
+      "base": "#0A0A0A",
+      "surface": "#121212",
+      "surface_elevated": "#1A1A1A"
+    },
+    "primary": {
+      "brand_red": "#E50914",
+      "electric_blaze": "#FF3B30",
+      "red_glow": "rgba(255, 59, 48, 0.15)"
+    },
+    "status": {
+      "success_green": "#34C759",
+      "warning_amber": "#FF9F0A",
+      "error_red": "#FF453A"
+    },
+    "text": {
+      "primary": "#FFFFFF",
+      "secondary": "#A0A0A0",
+      "tertiary": "#666666",
+      "inverse": "#000000"
+    },
+    "border": {
+      "subtle": "rgba(255, 255, 255, 0.08)",
+      "medium": "rgba(255, 255, 255, 0.15)",
+      "active": "#FF3B30"
+    }
+  },
+  "typography": {
+    "rules": [
+      "NEVER use generic rounded fonts. Use condensed, aggressive fonts for headings.",
+      "Maintain tight tracking (letter-spacing) on headings.",
+      "Increase tracking on uppercase labels for readability."
+    ],
+    "fonts": {
+      "heading": "Barlow Condensed, Oswald, or System Heavy (weight: 800/900)",
+      "body": "Inter, Roboto, or System UI (weight: 400/500)",
+      "mono": "JetBrains Mono or Courier (for metrics/timers)"
+    },
+    "scale": {
+      "h1": { "fontSize": 40, "lineHeight": 44, "fontWeight": "900", "textTransform": "uppercase", "letterSpacing": -1 },
+      "h2": { "fontSize": 32, "lineHeight": 36, "fontWeight": "800", "textTransform": "uppercase", "letterSpacing": -0.5 },
+      "h3": { "fontSize": 24, "lineHeight": 28, "fontWeight": "700" },
+      "body_lg": { "fontSize": 18, "lineHeight": 24, "fontWeight": "500" },
+      "body": { "fontSize": 16, "lineHeight": 22, "fontWeight": "400" },
+      "body_sm": { "fontSize": 14, "lineHeight": 20, "fontWeight": "400", "color": "#A0A0A0" },
+      "label": { "fontSize": 12, "lineHeight": 16, "fontWeight": "700", "textTransform": "uppercase", "letterSpacing": 1.5 }
+    }
+  },
+  "layout_and_spacing": {
+    "grid_system": {
+      "container_padding": 16,
+      "gap_sm": 8,
+      "gap_md": 16,
+      "gap_lg": 24,
+      "gap_xl": 32
+    },
+    "border_radius": {
+      "none": 0,
+      "sm": 4,
+      "md": 8,
+      "lg": 12,
+      "pill": 9999
+    }
+  },
+  "components": {
+    "buttons": {
+      "primary": {
+        "backgroundColor": "#FF3B30",
+        "borderRadius": 8,
+        "paddingVertical": 16,
+        "paddingHorizontal": 24,
+        "alignItems": "center",
+        "justifyContent": "center"
+      },
+      "secondary": {
+        "backgroundColor": "transparent",
+        "borderWidth": 1,
+        "borderColor": "rgba(255,255,255,0.15)",
+        "borderRadius": 8,
+        "paddingVertical": 16,
+        "paddingHorizontal": 24
+      }
+    },
+    "cards": {
+      "base": {
+        "backgroundColor": "#121212",
+        "borderRadius": 12,
+        "borderWidth": 1,
+        "borderColor": "rgba(255,255,255,0.05)",
+        "padding": 16,
+        "overflow": "hidden"
+      },
+      "stat_card": {
+        "backgroundColor": "#1A1A1A",
+        "borderLeftWidth": 3,
+        "borderLeftColor": "#FF3B30",
+        "padding": 16
+      }
+    },
+    "inputs": {
+      "text_input": {
+        "backgroundColor": "#1A1A1A",
+        "borderWidth": 1,
+        "borderColor": "rgba(255,255,255,0.1)",
+        "borderRadius": 8,
+        "padding": 16,
+        "color": "#FFFFFF",
+        "fontSize": 16,
+        "activeBorderColor": "#FF3B30"
+      },
+      "search_bar": {
+        "backgroundColor": "#121212",
+        "borderRadius": 9999,
+        "paddingHorizontal": 20,
+        "paddingVertical": 12
+      }
+    },
+    "bottom_tabs": {
+      "backgroundColor": "#0A0A0A",
+      "borderTopWidth": 1,
+      "borderTopColor": "rgba(255,255,255,0.05)",
+      "activeTintColor": "#FF3B30",
+      "inactiveTintColor": "#666666"
+    }
+  },
+  "screens": {
+    "client": {
+      "login": {
+        "layout": "Full-screen dark background with subtle red abstract texture. Centered logo and form.",
+        "features": ["Username input", "Password input", "Primary Login Button"]
+      },
+      "membership_expired": {
+        "layout": "Centered layout. Large warning icon.",
+        "features": ["'Membership Expired' headline", "Contact admin text", "Renewal CTA (WhatsApp/Contact)"]
+      },
+      "home_active": {
+        "layout": "Standard container with top greeting. Horizontal scroll for levels, vertical list for split-based workout cards.",
+        "features": ["Greeting", "Workout Cards (Image bg, title, level tag)"]
+      },
+      "routine_detail": {
+        "layout": "Hevy-style. Sticky header with routine name. Vertical scroll of exercise cards.",
+        "features": [
+          "Exercise Card: Header with name, looping Video component at top or right side, dynamic list for sets/reps/rest",
+          "Notes section",
+          "Start Workout CTA"
+        ]
+      }
+    },
+    "admin": {
+      "dashboard": {
+        "layout": "Bento-style grid (2 columns on mobile) for stat cards. Recent activity feed below.",
+        "features": ["Active/Expired members count", "Total routines", "Quick Actions"]
+      },
+      "users_management": {
+        "layout": "Sticky search bar at top. Flat list of user rows.",
+        "features": [
+          "User Row: Name, Membership tag (Green/Red), Expiration Date",
+          "Create/Edit Modal: Dark overlay, date picker, status toggle"
+        ]
+      },
+      "routines_management": {
+        "layout": "Tabs for Level/Split. List of routines. 'Add Routine' floating action button.",
+        "features": ["Form to add routine name, select level, select split, add dynamic exercises (sets, reps, rest, video URL)"]
+      }
+    }
+  },
+  "media_and_assets": {
+    "rules": [
+      "Use expo-av for video rendering. Set isLooping={true} and shouldPlay={true} for exercise demos.",
+      "Images should have a dark overlay (e.g. backgroundColor: 'rgba(0,0,0,0.4)') to ensure text readability.",
+      "Use Phosphor Icons or Lucide React Native for sleek, consistent iconography."
+    ],
+    "image_urls": {
+      "login_background": {
+        "url": "https://images.unsplash.com/photo-1746386519897-457c4bd74a20?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA3MDR8MHwxfHNlYXJjaHwyfHxhYnN0cmFjdCUyMGRhcmslMjByZWQlMjB0ZXh0dXJlfGVufDB8fHx8MTc3ODU3MzM2N3ww&ixlib=rb-4.1.0&q=85",
+        "description": "Abstract dark red texture for login screen background"
+      },
+      "workout_placeholder_1": {
+        "url": "https://images.unsplash.com/photo-1613845205719-8c87760ab728?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxNzV8MHwxfHNlYXJjaHwyfHxneW0lMjB0cmFpbmluZyUyMHdlaWdodHMlMjBkYXJrfGVufDB8fHx8MTc3ODU3MzM0NXww&ixlib=rb-4.1.0&q=85",
+        "description": "Man holding black dumbbell for push/upper workouts"
+      },
+      "workout_placeholder_2": {
+        "url": "https://images.unsplash.com/photo-1574679626212-7d11aa571832?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxNzV8MHwxfHNlYXJjaHwzfHxneW0lMjB0cmFpbmluZyUyMHdlaWdodHMlMjBkYXJrfGVufDB8fHx8MTc3ODU3MzM0NXww&ixlib=rb-4.1.0&q=85",
+        "description": "Woman holding dumbbell for lower/full body workouts"
+      },
+      "equipment_placeholder": {
+        "url": "https://images.unsplash.com/photo-1578762560042-46ad127c95ea?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDF8MHwxfHNlYXJjaHwxfHxrZXR0bGViZWxsJTIwZGFya3xlbnwwfHx8fDE3Nzg1NzMzNjd8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Kettlebell dark theme for routine categories"
+      }
+    }
+  },
+  "testing": {
+    "rules": [
+      "All interactive elements MUST include a testID attribute (React Native equivalent of data-testid).",
+      "Example: testID='login-form-submit-button'"
+    ]
+  },
+  "instructions_to_main_agent": [
+    "App must be built using React Native / Expo.",
+    "Do NOT use HTML/CSS directly. Translate the Tailwind-like specs provided here into StyleSheet objects or NativeWind classes.",
+    "Strictly follow the color palette. Pure blacks (#0A0A0A) for backgrounds, #121212 for surface cards.",
+    "For the Hevy-style routine detail, use a FlatList or ScrollView where each exercise card contains an embedded short looping video (use expo-av) and a compact list/grid for Sets, Reps, and Rest.",
+    "Maintain high contrast. Ensure all text over images uses a dark gradient or solid overlay.",
+    "Implement the 'Membership Expired' screen as a full-screen blocker intercepting navigation if the user's status is expired.",
+    "For admin dashboard, layout stat cards in a 2x2 grid using flex-wrap or row distribution.",
+    "Ensure all interactive components have testID attributes."
+  ]
+}
