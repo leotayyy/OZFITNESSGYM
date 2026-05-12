@@ -1,0 +1,270 @@
+import React, { useEffect, useState, useCallback } from "react";
+import {
+  View, Text, StyleSheet, FlatList, TextInput, TouchableOpacity, Modal,
+  KeyboardAvoidingView, Platform, Alert, ScrollView, ActivityIndicator,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
+import { api } from "../../src/api";
+import { colors, spacing, radius } from "../../src/theme";
+
+type User = {
+  id: string; username: string; full_name: string;
+  membership_type?: string; membership_expiration_date?: string;
+  membership_status: string; is_active: boolean;
+};
+
+const MEMBERSHIPS = ["weekly", "monthly", "yearly"] as const;
+
+function addDays(days: number) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString();
+}
+function formatDate(iso?: string) {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleDateString("es-ES", { year: "numeric", month: "short", day: "2-digit" });
+}
+
+export default function Users() {
+  const [users, setUsers] = useState<User[]>([]);
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [modal, setModal] = useState<{ open: boolean; user?: User }>({ open: false });
+
+  // form
+  const [fUsername, setFUsername] = useState("");
+  const [fName, setFName] = useState("");
+  const [fPassword, setFPassword] = useState("");
+  const [fType, setFType] = useState<"weekly" | "monthly" | "yearly">("monthly");
+  const [fActive, setFActive] = useState(true);
+  const [extendDays, setExtendDays] = useState<number>(30);
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async (q = "") => {
+    setLoading(true);
+    try {
+      const { data } = await api.get("/users", { params: q ? { search: q } : {} });
+      setUsers(data);
+    } catch {}
+    setLoading(false);
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const t = setTimeout(() => load(search), 300);
+    return () => clearTimeout(t);
+  }, [search, load]);
+
+  const openCreate = () => {
+    setModal({ open: true });
+    setFUsername(""); setFName(""); setFPassword("1234"); setFType("monthly"); setFActive(true); setExtendDays(30);
+  };
+  const openEdit = (u: User) => {
+    setModal({ open: true, user: u });
+    setFUsername(u.username); setFName(u.full_name); setFPassword("");
+    setFType((u.membership_type as any) || "monthly");
+    setFActive(u.is_active);
+    setExtendDays(0);
+  };
+
+  const save = async () => {
+    if (!fUsername.trim() || !fName.trim()) { Alert.alert("Falta info", "Usuario y nombre son obligatorios"); return; }
+    setSaving(true);
+    try {
+      if (modal.user) {
+        const body: any = { full_name: fName, membership_type: fType, is_active: fActive };
+        if (fPassword) body.password = fPassword;
+        if (extendDays > 0) body.membership_expiration_date = addDays(extendDays);
+        await api.put(`/users/${modal.user.id}`, body);
+      } else {
+        if (!fPassword) { Alert.alert("Falta info", "La contraseña es obligatoria"); setSaving(false); return; }
+        await api.post("/users", { username: fUsername, password: fPassword, full_name: fName, membership_type: fType });
+      }
+      setModal({ open: false });
+      load(search);
+    } catch (e: any) {
+      Alert.alert("Error", e?.response?.data?.detail || "No se pudo guardar");
+    }
+    setSaving(false);
+  };
+
+  const remove = (u: User) => {
+    Alert.alert("Eliminar", `¿Eliminar a ${u.full_name}?`, [
+      { text: "Cancelar", style: "cancel" },
+      {
+        text: "Eliminar", style: "destructive", onPress: async () => {
+          try { await api.delete(`/users/${u.id}`); load(search); } catch {}
+        }
+      },
+    ]);
+  };
+
+  const renderItem = ({ item }: { item: User }) => (
+    <TouchableOpacity testID={`user-row-${item.username}`} style={styles.userRow} onPress={() => openEdit(item)} onLongPress={() => remove(item)}>
+      <View style={styles.avatar}>
+        <Text style={styles.avatarText}>{item.full_name.charAt(0).toUpperCase()}</Text>
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.userName}>{item.full_name}</Text>
+        <Text style={styles.userMeta}>@{item.username} · {item.membership_type?.toUpperCase()}</Text>
+      </View>
+      <View style={{ alignItems: "flex-end" }}>
+        <View style={[styles.statusPill, { backgroundColor: item.membership_status === "active" ? "rgba(52,199,89,0.15)" : "rgba(255,59,48,0.15)" }]}>
+          <Text style={[styles.statusText, { color: item.membership_status === "active" ? colors.green : colors.red }]}>
+            {item.membership_status === "active" ? "ACTIVO" : "VENCIDO"}
+          </Text>
+        </View>
+        <Text style={styles.expDate}>{formatDate(item.membership_expiration_date)}</Text>
+      </View>
+    </TouchableOpacity>
+  );
+
+  return (
+    <SafeAreaView style={styles.safe} edges={["top"]}>
+      <View style={styles.header}>
+        <Text style={styles.title}>USUARIOS</Text>
+        <TouchableOpacity style={styles.addBtn} onPress={openCreate} testID="add-user-button">
+          <Ionicons name="add" size={20} color="#fff" />
+          <Text style={styles.addBtnText}>NUEVO</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.searchWrap}>
+        <Ionicons name="search" size={18} color={colors.textTertiary} />
+        <TextInput
+          testID="search-users-input"
+          style={styles.searchInput}
+          placeholder="Buscar por nombre o usuario..."
+          placeholderTextColor={colors.textTertiary}
+          value={search}
+          onChangeText={setSearch}
+        />
+      </View>
+
+      {loading ? (
+        <ActivityIndicator color={colors.red} style={{ marginTop: 40 }} />
+      ) : (
+        <FlatList
+          data={users}
+          keyExtractor={(i) => i.id}
+          renderItem={renderItem}
+          contentContainerStyle={{ padding: spacing.md, paddingBottom: 100 }}
+          ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
+          ListEmptyComponent={<Text style={styles.empty}>Sin usuarios. Toca NUEVO para crear uno.</Text>}
+        />
+      )}
+
+      <Modal visible={modal.open} transparent animationType="slide" onRequestClose={() => setModal({ open: false })}>
+        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.modalBg}>
+          <ScrollView contentContainerStyle={styles.modalCard}>
+            <View style={styles.modalHandle} />
+            <Text style={styles.modalTitle}>{modal.user ? "EDITAR USUARIO" : "NUEVO USUARIO"}</Text>
+
+            <Text style={styles.label}>USUARIO</Text>
+            <TextInput
+              testID="form-username"
+              style={[styles.input, modal.user && { opacity: 0.6 }]}
+              autoCapitalize="none"
+              editable={!modal.user}
+              value={fUsername}
+              onChangeText={setFUsername}
+              placeholder="ej. carlos"
+              placeholderTextColor={colors.textTertiary}
+            />
+
+            <Text style={styles.label}>NOMBRE COMPLETO</Text>
+            <TextInput testID="form-fullname" style={styles.input} value={fName} onChangeText={setFName} placeholder="Carlos Mendez" placeholderTextColor={colors.textTertiary} />
+
+            <Text style={styles.label}>{modal.user ? "NUEVA CONTRASEÑA (opcional)" : "CONTRASEÑA"}</Text>
+            <TextInput testID="form-password" style={styles.input} value={fPassword} onChangeText={setFPassword} secureTextEntry placeholder="••••" placeholderTextColor={colors.textTertiary} />
+
+            <Text style={styles.label}>TIPO DE MEMBRESÍA</Text>
+            <View style={styles.pillRow}>
+              {MEMBERSHIPS.map((m) => (
+                <TouchableOpacity key={m} testID={`type-${m}`} onPress={() => setFType(m)} style={[styles.pill, fType === m && styles.pillActive]}>
+                  <Text style={[styles.pillText, fType === m && styles.pillTextActive]}>{m.toUpperCase()}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={styles.label}>{modal.user ? "EXTENDER VENCIMIENTO" : "DURACIÓN"}</Text>
+            <View style={styles.pillRow}>
+              {[7, 30, 90, 365].map((d) => (
+                <TouchableOpacity key={d} testID={`extend-${d}`} onPress={() => setExtendDays(d)} style={[styles.pill, extendDays === d && styles.pillActive]}>
+                  <Text style={[styles.pillText, extendDays === d && styles.pillTextActive]}>+{d}d</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {modal.user && (
+              <TouchableOpacity onPress={() => setFActive(!fActive)} style={styles.toggle}>
+                <Ionicons name={fActive ? "checkmark-circle" : "close-circle"} size={22} color={fActive ? colors.green : colors.red} />
+                <Text style={styles.toggleText}>{fActive ? "Cuenta activa" : "Cuenta desactivada"}</Text>
+              </TouchableOpacity>
+            )}
+
+            <TouchableOpacity testID="save-user-button" style={[styles.primaryBtn, saving && { opacity: 0.6 }]} disabled={saving} onPress={save}>
+              {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryBtnText}>{modal.user ? "GUARDAR CAMBIOS" : "CREAR USUARIO"}</Text>}
+            </TouchableOpacity>
+
+            {modal.user && (
+              <TouchableOpacity onPress={() => { setModal({ open: false }); remove(modal.user!); }} style={styles.deleteBtn}>
+                <Ionicons name="trash" size={16} color={colors.red} />
+                <Text style={styles.deleteText}>ELIMINAR USUARIO</Text>
+              </TouchableOpacity>
+            )}
+
+            <TouchableOpacity onPress={() => setModal({ open: false })} style={styles.cancelBtn}>
+              <Text style={styles.cancelText}>CANCELAR</Text>
+            </TouchableOpacity>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.bg },
+  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: spacing.md, paddingTop: spacing.sm },
+  title: { color: colors.textPrimary, fontSize: 28, fontWeight: "900", letterSpacing: -0.5 },
+  addBtn: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: colors.red, paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.md },
+  addBtnText: { color: "#fff", fontWeight: "900", fontSize: 12, letterSpacing: 1.2 },
+  searchWrap: {
+    flexDirection: "row", alignItems: "center", gap: spacing.sm, backgroundColor: colors.surface,
+    margin: spacing.md, paddingHorizontal: spacing.md, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.borderSubtle,
+  },
+  searchInput: { flex: 1, color: colors.textPrimary, paddingVertical: 12 },
+  userRow: {
+    flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.surface,
+    padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.borderSubtle,
+  },
+  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.redGlow, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.red },
+  avatarText: { color: colors.red, fontWeight: "900", fontSize: 18 },
+  userName: { color: colors.textPrimary, fontWeight: "700", fontSize: 15 },
+  userMeta: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
+  statusPill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 4 },
+  statusText: { fontSize: 10, fontWeight: "900", letterSpacing: 1 },
+  expDate: { color: colors.textTertiary, fontSize: 11, marginTop: 4 },
+  empty: { color: colors.textTertiary, textAlign: "center", marginTop: 60 },
+  modalBg: { flex: 1, backgroundColor: "rgba(0,0,0,0.7)", justifyContent: "flex-end" },
+  modalCard: { backgroundColor: colors.surface, padding: spacing.lg, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingBottom: 40 },
+  modalHandle: { width: 50, height: 4, backgroundColor: colors.borderMedium, alignSelf: "center", borderRadius: 2, marginBottom: spacing.lg },
+  modalTitle: { color: colors.textPrimary, fontSize: 22, fontWeight: "900", letterSpacing: -0.5, marginBottom: spacing.lg },
+  label: { color: colors.textSecondary, fontSize: 11, letterSpacing: 1.2, fontWeight: "700", marginBottom: 6, marginTop: spacing.md },
+  input: { backgroundColor: colors.surfaceElevated, borderRadius: radius.md, padding: spacing.md, color: colors.textPrimary, borderWidth: 1, borderColor: colors.borderSubtle },
+  pillRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  pill: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.pill, backgroundColor: colors.surfaceElevated, borderWidth: 1, borderColor: colors.borderSubtle },
+  pillActive: { backgroundColor: colors.red, borderColor: colors.red },
+  pillText: { color: colors.textSecondary, fontWeight: "700", fontSize: 12, letterSpacing: 0.5 },
+  pillTextActive: { color: "#fff" },
+  toggle: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: spacing.md },
+  toggleText: { color: colors.textPrimary, fontWeight: "600" },
+  primaryBtn: { backgroundColor: colors.red, borderRadius: radius.md, padding: spacing.md, alignItems: "center", marginTop: spacing.lg },
+  primaryBtnText: { color: "#fff", fontWeight: "900", letterSpacing: 1.2 },
+  deleteBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, padding: spacing.md, marginTop: spacing.sm },
+  deleteText: { color: colors.red, fontWeight: "800", letterSpacing: 1.2, fontSize: 12 },
+  cancelBtn: { padding: spacing.md, alignItems: "center" },
+  cancelText: { color: colors.textTertiary, fontWeight: "700" },
+});
