@@ -96,35 +96,51 @@ export default function Users() {
     setSaving(false);
   };
 
-  const remove = (u: User) => {
-    Alert.alert("Eliminar", `¿Eliminar a ${u.full_name}?`, [
-      { text: "Cancelar", style: "cancel" },
-      {
-        text: "Eliminar", style: "destructive", onPress: async () => {
-          try { await api.delete(`/users/${u.id}`); load(search); } catch {}
-        }
-      },
-    ]);
+  const [confirmDelete, setConfirmDelete] = useState<User | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const askRemove = (u: User) => setConfirmDelete(u);
+  const doRemove = async () => {
+    if (!confirmDelete) return;
+    setDeleting(true);
+    try {
+      await api.delete(`/users/${confirmDelete.id}`);
+      setConfirmDelete(null);
+      setModal({ open: false });
+      load(search);
+    } catch (e: any) {
+      Alert.alert("Error", e?.response?.data?.detail || "No se pudo eliminar");
+    }
+    setDeleting(false);
   };
 
   const renderItem = ({ item }: { item: User }) => (
-    <TouchableOpacity testID={`user-row-${item.username}`} style={styles.userRow} onPress={() => openEdit(item)} onLongPress={() => remove(item)}>
-      <View style={styles.avatar}>
-        <Text style={styles.avatarText}>{item.full_name.charAt(0).toUpperCase()}</Text>
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.userName}>{item.full_name}</Text>
-        <Text style={styles.userMeta}>@{item.username} · {item.membership_type?.toUpperCase()}</Text>
-      </View>
-      <View style={{ alignItems: "flex-end" }}>
-        <View style={[styles.statusPill, { backgroundColor: item.membership_status === "active" ? "rgba(52,199,89,0.15)" : "rgba(255,59,48,0.15)" }]}>
-          <Text style={[styles.statusText, { color: item.membership_status === "active" ? colors.green : colors.red }]}>
-            {item.membership_status === "active" ? "ACTIVO" : "VENCIDO"}
-          </Text>
+    <View style={styles.userRow} testID={`user-row-${item.username}`}>
+      <TouchableOpacity style={styles.userMain} onPress={() => openEdit(item)}>
+        <View style={styles.avatar}>
+          <Text style={styles.avatarText}>{item.full_name.charAt(0).toUpperCase()}</Text>
         </View>
-        <Text style={styles.expDate}>{formatDate(item.membership_expiration_date)}</Text>
-      </View>
-    </TouchableOpacity>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.userName}>{item.full_name}</Text>
+          <Text style={styles.userMeta}>@{item.username} · {item.membership_type?.toUpperCase()}</Text>
+        </View>
+        <View style={{ alignItems: "flex-end" }}>
+          <View style={[styles.statusPill, { backgroundColor: item.membership_status === "active" ? "rgba(52,199,89,0.15)" : "rgba(255,59,48,0.15)" }]}>
+            <Text style={[styles.statusText, { color: item.membership_status === "active" ? colors.green : colors.red }]}>
+              {item.membership_status === "active" ? "ACTIVO" : "VENCIDO"}
+            </Text>
+          </View>
+          <Text style={styles.expDate}>{formatDate(item.membership_expiration_date)}</Text>
+        </View>
+      </TouchableOpacity>
+      <TouchableOpacity
+        style={styles.deleteIcon}
+        onPress={() => askRemove(item)}
+        testID={`delete-user-${item.username}`}
+      >
+        <Ionicons name="trash-outline" size={18} color={colors.red} />
+      </TouchableOpacity>
+    </View>
   );
 
   return (
@@ -242,7 +258,7 @@ export default function Users() {
             </TouchableOpacity>
 
             {modal.user && (
-              <TouchableOpacity onPress={() => { setModal({ open: false }); remove(modal.user!); }} style={styles.deleteBtn}>
+              <TouchableOpacity onPress={() => { askRemove(modal.user!); }} style={styles.deleteBtn} testID="delete-from-modal">
                 <Ionicons name="trash" size={16} color={colors.red} />
                 <Text style={styles.deleteText}>ELIMINAR USUARIO</Text>
               </TouchableOpacity>
@@ -253,6 +269,36 @@ export default function Users() {
             </TouchableOpacity>
           </ScrollView>
         </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Confirm delete modal (works on web + native) */}
+      <Modal visible={!!confirmDelete} transparent animationType="fade" onRequestClose={() => setConfirmDelete(null)}>
+        <View style={styles.confirmBg}>
+          <View style={styles.confirmCard}>
+            <View style={styles.confirmIcon}>
+              <Ionicons name="warning" size={32} color={colors.red} />
+            </View>
+            <Text style={styles.confirmTitle}>ELIMINAR USUARIO</Text>
+            <Text style={styles.confirmBody}>
+              ¿Estás seguro de eliminar a{" "}
+              <Text style={{ color: colors.textPrimary, fontWeight: "900" }}>{confirmDelete?.full_name}</Text>?{"\n"}
+              Esta acción no se puede deshacer.
+            </Text>
+            <View style={styles.confirmActions}>
+              <TouchableOpacity style={[styles.confirmBtn, styles.confirmCancel]} onPress={() => setConfirmDelete(null)} testID="cancel-delete-button">
+                <Text style={styles.confirmCancelText}>CANCELAR</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.confirmBtn, styles.confirmDelete, deleting && { opacity: 0.6 }]}
+                onPress={doRemove}
+                disabled={deleting}
+                testID="confirm-delete-button"
+              >
+                {deleting ? <ActivityIndicator color="#fff" /> : <Text style={styles.confirmDeleteText}>ELIMINAR</Text>}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
       </Modal>
     </SafeAreaView>
   );
@@ -270,8 +316,14 @@ const styles = StyleSheet.create({
   },
   searchInput: { flex: 1, color: colors.textPrimary, paddingVertical: 12 },
   userRow: {
-    flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.surface,
-    padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.borderSubtle,
+    flexDirection: "row", alignItems: "center", backgroundColor: colors.surface,
+    borderRadius: radius.md, borderWidth: 1, borderColor: colors.borderSubtle, overflow: "hidden",
+  },
+  userMain: { flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md },
+  deleteIcon: {
+    paddingHorizontal: spacing.md, paddingVertical: spacing.md, alignSelf: "stretch",
+    alignItems: "center", justifyContent: "center", borderLeftWidth: 1, borderLeftColor: colors.borderSubtle,
+    backgroundColor: "rgba(255,59,48,0.05)",
   },
   avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.redGlow, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.red },
   avatarText: { color: colors.red, fontWeight: "900", fontSize: 18 },
@@ -304,4 +356,21 @@ const styles = StyleSheet.create({
   deleteText: { color: colors.red, fontWeight: "800", letterSpacing: 1.2, fontSize: 12 },
   cancelBtn: { padding: spacing.md, alignItems: "center" },
   cancelText: { color: colors.textTertiary, fontWeight: "700" },
+  confirmBg: { flex: 1, backgroundColor: "rgba(0,0,0,0.8)", alignItems: "center", justifyContent: "center", padding: spacing.lg },
+  confirmCard: {
+    backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg, width: "100%", maxWidth: 360,
+    borderWidth: 1, borderColor: colors.red, alignItems: "center",
+  },
+  confirmIcon: {
+    width: 64, height: 64, borderRadius: 32, backgroundColor: colors.redGlow,
+    alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: colors.red, marginBottom: spacing.md,
+  },
+  confirmTitle: { color: colors.red, fontSize: 16, fontWeight: "900", letterSpacing: 1.5 },
+  confirmBody: { color: colors.textSecondary, fontSize: 14, textAlign: "center", marginTop: spacing.sm, lineHeight: 20 },
+  confirmActions: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.lg, alignSelf: "stretch" },
+  confirmBtn: { flex: 1, paddingVertical: spacing.md, borderRadius: radius.md, alignItems: "center" },
+  confirmCancel: { backgroundColor: colors.surfaceElevated, borderWidth: 1, borderColor: colors.borderSubtle },
+  confirmCancelText: { color: colors.textPrimary, fontWeight: "800", letterSpacing: 1 },
+  confirmDelete: { backgroundColor: colors.red },
+  confirmDeleteText: { color: "#fff", fontWeight: "900", letterSpacing: 1.2 },
 });
