@@ -39,6 +39,7 @@ export default function Users() {
   const [fType, setFType] = useState<"weekly" | "monthly" | "yearly">("monthly");
   const [fActive, setFActive] = useState(true);
   const [extendDays, setExtendDays] = useState<number>(30);
+  const [customDays, setCustomDays] = useState<string>("");
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async (q = "") => {
@@ -58,7 +59,7 @@ export default function Users() {
 
   const openCreate = () => {
     setModal({ open: true });
-    setFUsername(""); setFName(""); setFPassword("1234"); setFType("monthly"); setFActive(true); setExtendDays(30);
+    setFUsername(""); setFName(""); setFPassword("1234"); setFType("monthly"); setFActive(true); setExtendDays(30); setCustomDays("");
   };
   const openEdit = (u: User) => {
     setModal({ open: true, user: u });
@@ -66,20 +67,26 @@ export default function Users() {
     setFType((u.membership_type as any) || "monthly");
     setFActive(u.is_active);
     setExtendDays(0);
+    setCustomDays("");
   };
 
   const save = async () => {
     if (!fUsername.trim() || !fName.trim()) { Alert.alert("Falta info", "Usuario y nombre son obligatorios"); return; }
     setSaving(true);
+    // Determine final days: custom takes priority if filled and valid
+    const parsedCustom = parseInt(customDays);
+    const finalDays = customDays && !isNaN(parsedCustom) && parsedCustom > 0 ? parsedCustom : extendDays;
     try {
       if (modal.user) {
         const body: any = { full_name: fName, membership_type: fType, is_active: fActive };
         if (fPassword) body.password = fPassword;
-        if (extendDays > 0) body.membership_expiration_date = addDays(extendDays);
+        if (finalDays > 0) body.membership_expiration_date = addDays(finalDays);
         await api.put(`/users/${modal.user.id}`, body);
       } else {
         if (!fPassword) { Alert.alert("Falta info", "La contraseña es obligatoria"); setSaving(false); return; }
-        await api.post("/users", { username: fUsername, password: fPassword, full_name: fName, membership_type: fType });
+        const body: any = { username: fUsername, password: fPassword, full_name: fName, membership_type: fType };
+        if (finalDays > 0) body.membership_expiration_date = addDays(finalDays);
+        await api.post("/users", body);
       }
       setModal({ open: false });
       load(search);
@@ -188,14 +195,40 @@ export default function Users() {
               ))}
             </View>
 
-            <Text style={styles.label}>{modal.user ? "EXTENDER VENCIMIENTO" : "DURACIÓN"}</Text>
+            <Text style={styles.label}>VISITA / DURACIÓN RÁPIDA</Text>
             <View style={styles.pillRow}>
-              {[7, 30, 90, 365].map((d) => (
-                <TouchableOpacity key={d} testID={`extend-${d}`} onPress={() => setExtendDays(d)} style={[styles.pill, extendDays === d && styles.pillActive]}>
-                  <Text style={[styles.pillText, extendDays === d && styles.pillTextActive]}>+{d}d</Text>
+              {[1, 7, 30, 365].map((d) => (
+                <TouchableOpacity
+                  key={d}
+                  testID={`visit-${d}`}
+                  onPress={() => { setExtendDays(d); setCustomDays(""); }}
+                  style={[styles.pill, extendDays === d && !customDays && styles.pillActive]}
+                >
+                  <Text style={[styles.pillText, extendDays === d && !customDays && styles.pillTextActive]}>+{d}d</Text>
                 </TouchableOpacity>
               ))}
             </View>
+
+            <Text style={styles.label}>DÍAS PERSONALIZADOS</Text>
+            <View style={styles.customRow}>
+              <TextInput
+                testID="custom-days-input"
+                style={[styles.input, { flex: 1 }]}
+                placeholder="Ej. 60 = 2 meses"
+                placeholderTextColor={colors.textTertiary}
+                keyboardType="numeric"
+                value={customDays}
+                onChangeText={setCustomDays}
+              />
+              <View style={styles.suffix}>
+                <Text style={styles.suffixText}>DÍAS</Text>
+              </View>
+            </View>
+            {customDays && !isNaN(parseInt(customDays)) && parseInt(customDays) > 0 ? (
+              <Text style={styles.previewText} testID="custom-days-preview">
+                Vencerá en {parseInt(customDays)} días → {new Date(Date.now() + parseInt(customDays) * 86400000).toLocaleDateString("es-ES", { year: "numeric", month: "long", day: "2-digit" })}
+              </Text>
+            ) : null}
 
             {modal.user && (
               <TouchableOpacity onPress={() => setFActive(!fActive)} style={styles.toggle}>
@@ -259,6 +292,10 @@ const styles = StyleSheet.create({
   pillActive: { backgroundColor: colors.red, borderColor: colors.red },
   pillText: { color: colors.textSecondary, fontWeight: "700", fontSize: 12, letterSpacing: 0.5 },
   pillTextActive: { color: "#fff" },
+  customRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  suffix: { backgroundColor: colors.surfaceElevated, borderRadius: radius.md, paddingHorizontal: 16, paddingVertical: 16, borderWidth: 1, borderColor: colors.borderSubtle },
+  suffixText: { color: colors.textSecondary, fontWeight: "900", letterSpacing: 1.2, fontSize: 12 },
+  previewText: { color: colors.green, fontSize: 12, fontWeight: "700", marginTop: 8, letterSpacing: 0.3 },
   toggle: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: spacing.md },
   toggleText: { color: colors.textPrimary, fontWeight: "600" },
   primaryBtn: { backgroundColor: colors.red, borderRadius: radius.md, padding: spacing.md, alignItems: "center", marginTop: spacing.lg },
