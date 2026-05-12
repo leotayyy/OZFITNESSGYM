@@ -148,7 +148,7 @@ const styles = StyleSheet.create({
   content: { flex: 1, justifyContent: "center", padding: spacing.lg },
   brandWrap: { alignItems: "center", marginBottom: spacing.xl },
   logoFrame: {
-    width: 320, height: 130, alignItems: "center", justifyContent: "center",
+    width: 240, height: 110, alignItems: "center", justifyContent: "center",
     backgroundColor: "#000", borderRadius: radius.lg,
     borderWidth: 1, borderColor: "rgba(255, 59, 48, 0.4)",
     shadowColor: colors.red, shadowOpacity: 0.6, shadowRadius: 28, shadowOffset: { width: 0, height: 0 },
