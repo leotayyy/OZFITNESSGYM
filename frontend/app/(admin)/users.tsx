@@ -25,6 +25,32 @@ function formatDate(iso?: string) {
   if (!iso) return "—";
   return new Date(iso).toLocaleDateString("es-ES", { year: "numeric", month: "short", day: "2-digit" });
 }
+function isoToDMY(iso?: string): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const yyyy = d.getFullYear();
+  return `${dd}/${mm}/${yyyy}`;
+}
+function parseDMY(value: string): Date | null {
+  const m = value.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!m) return null;
+  const dd = parseInt(m[1]), mm = parseInt(m[2]) - 1, yyyy = parseInt(m[3]);
+  const d = new Date(yyyy, mm, dd, 23, 59, 59);
+  if (d.getFullYear() !== yyyy || d.getMonth() !== mm || d.getDate() !== dd) return null;
+  return d;
+}
+function autoFormatDMY(raw: string, prev: string): string {
+  // Strip non-digits then re-insert slashes; allow user deletion
+  const digits = raw.replace(/\D/g, "").slice(0, 8);
+  let out = digits;
+  if (digits.length >= 5) out = `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+  else if (digits.length >= 3) out = `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  // When deleting, don't auto-add trailing slash
+  if (raw.length < prev.length && (out.endsWith("/"))) out = out.slice(0, -1);
+  return out;
+}
 
 export default function Users() {
   const [users, setUsers] = useState<User[]>([]);
@@ -40,6 +66,7 @@ export default function Users() {
   const [fActive, setFActive] = useState(true);
   const [extendDays, setExtendDays] = useState<number>(30);
   const [customDays, setCustomDays] = useState<string>("");
+  const [exactDate, setExactDate] = useState<string>(""); // DD/MM/YYYY
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async (q = "") => {
@@ -59,7 +86,8 @@ export default function Users() {
 
   const openCreate = () => {
     setModal({ open: true });
-    setFUsername(""); setFName(""); setFPassword("1234"); setFType("monthly"); setFActive(true); setExtendDays(30); setCustomDays("");
+    setFUsername(""); setFName(""); setFPassword("1234"); setFType("monthly"); setFActive(true);
+    setExtendDays(30); setCustomDays(""); setExactDate("");
   };
   const openEdit = (u: User) => {
     setModal({ open: true, user: u });
@@ -68,24 +96,39 @@ export default function Users() {
     setFActive(u.is_active);
     setExtendDays(0);
     setCustomDays("");
+    setExactDate(isoToDMY(u.membership_expiration_date)); // pre-fill current expiration
   };
 
   const save = async () => {
     if (!fUsername.trim() || !fName.trim()) { Alert.alert("Falta info", "Usuario y nombre son obligatorios"); return; }
     setSaving(true);
-    // Determine final days: custom takes priority if filled and valid
-    const parsedCustom = parseInt(customDays);
-    const finalDays = customDays && !isNaN(parsedCustom) && parsedCustom > 0 ? parsedCustom : extendDays;
+    // Resolve expiration date — priority: exactDate > customDays > extendDays
+    let resolvedExpiration: string | null = null;
+    const parsedExact = parseDMY(exactDate);
+    const originalDMY = modal.user ? isoToDMY(modal.user.membership_expiration_date) : "";
+    if (parsedExact && exactDate !== originalDMY) {
+      resolvedExpiration = parsedExact.toISOString();
+    } else {
+      const parsedCustom = parseInt(customDays);
+      const finalDays = customDays && !isNaN(parsedCustom) && parsedCustom > 0 ? parsedCustom : extendDays;
+      if (finalDays > 0) resolvedExpiration = addDays(finalDays);
+    }
+    // Validate exactDate format if user typed something invalid
+    if (exactDate && !parsedExact) {
+      Alert.alert("Fecha inválida", "Usa formato DD/MM/AAAA (ej. 31/12/2026)");
+      setSaving(false);
+      return;
+    }
     try {
       if (modal.user) {
         const body: any = { full_name: fName, membership_type: fType, is_active: fActive };
         if (fPassword) body.password = fPassword;
-        if (finalDays > 0) body.membership_expiration_date = addDays(finalDays);
+        if (resolvedExpiration) body.membership_expiration_date = resolvedExpiration;
         await api.put(`/users/${modal.user.id}`, body);
       } else {
         if (!fPassword) { Alert.alert("Falta info", "La contraseña es obligatoria"); setSaving(false); return; }
         const body: any = { username: fUsername, password: fPassword, full_name: fName, membership_type: fType };
-        if (finalDays > 0) body.membership_expiration_date = addDays(finalDays);
+        if (resolvedExpiration) body.membership_expiration_date = resolvedExpiration;
         await api.post("/users", body);
       }
       setModal({ open: false });
@@ -234,7 +277,7 @@ export default function Users() {
                 placeholderTextColor={colors.textTertiary}
                 keyboardType="numeric"
                 value={customDays}
-                onChangeText={setCustomDays}
+                onChangeText={(v) => { setCustomDays(v); if (v) setExactDate(""); }}
               />
               <View style={styles.suffix}>
                 <Text style={styles.suffixText}>DÍAS</Text>
@@ -244,6 +287,34 @@ export default function Users() {
               <Text style={styles.previewText} testID="custom-days-preview">
                 Vencerá en {parseInt(customDays)} días → {new Date(Date.now() + parseInt(customDays) * 86400000).toLocaleDateString("es-ES", { year: "numeric", month: "long", day: "2-digit" })}
               </Text>
+            ) : null}
+
+            <Text style={styles.label}>FECHA EXACTA DE VENCIMIENTO</Text>
+            <View style={styles.customRow}>
+              <TextInput
+                testID="exact-date-input"
+                style={[styles.input, { flex: 1 }]}
+                placeholder="DD/MM/AAAA"
+                placeholderTextColor={colors.textTertiary}
+                keyboardType="numeric"
+                value={exactDate}
+                onChangeText={(v) => { setExactDate(autoFormatDMY(v, exactDate)); if (v) setCustomDays(""); }}
+                maxLength={10}
+              />
+              {exactDate ? (
+                <TouchableOpacity style={styles.clearBtn} onPress={() => setExactDate("")} testID="clear-exact-date">
+                  <Ionicons name="close" size={18} color={colors.textSecondary} />
+                </TouchableOpacity>
+              ) : null}
+            </View>
+            {exactDate ? (
+              parseDMY(exactDate) ? (
+                <Text style={styles.previewText} testID="exact-date-preview">
+                  Vencerá el {parseDMY(exactDate)!.toLocaleDateString("es-ES", { year: "numeric", month: "long", day: "2-digit" })}
+                </Text>
+              ) : (
+                <Text style={styles.errorPreview}>Formato inválido. Usa DD/MM/AAAA</Text>
+              )
             ) : null}
 
             {modal.user && (
