@@ -62,13 +62,11 @@ export default function Login() {
       >
         <View style={styles.content}>
           <View style={styles.brandWrap}>
-            <View style={styles.logoFrame}>
-              <Image
-                source={require("../assets/images/oz-fitness-logo.png")}
-                style={styles.logoImg}
-                resizeMode="contain"
-              />
-            </View>
+            <Image
+              source={require("../assets/images/oz-fitness-logo.png")}
+              style={styles.logoImg}
+              resizeMode="contain"
+            />
             <View style={styles.divider} />
             <Text style={styles.tagline}>OZ FITNESS GYM · ENTRENAMIENTO ELITE</Text>
           </View>
@@ -147,15 +145,8 @@ const styles = StyleSheet.create({
   kbd: { flex: 1 },
   content: { flex: 1, justifyContent: "center", padding: spacing.lg },
   brandWrap: { alignItems: "center", marginBottom: spacing.xl },
-  logoFrame: {
-    width: 280, height: 140, alignItems: "center", justifyContent: "center",
-    backgroundColor: "rgba(0,0,0,0.55)", borderRadius: radius.lg,
-    borderWidth: 1, borderColor: colors.borderSubtle,
-    shadowColor: colors.red, shadowOpacity: 0.45, shadowRadius: 24, shadowOffset: { width: 0, height: 0 },
-    elevation: 8,
-  },
-  logoImg: { width: "85%", height: "85%" },
-  divider: { width: 60, height: 2, backgroundColor: colors.red, marginTop: spacing.md, borderRadius: 1 },
+  logoImg: { width: 280, height: 110 },
+  divider: { width: 60, height: 2, backgroundColor: colors.red, marginTop: spacing.sm, borderRadius: 1 },
   brandRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginBottom: spacing.sm },
   logo: { color: colors.textPrimary, fontSize: 38, fontWeight: "900", letterSpacing: -1 },
   tagline: { color: colors.textSecondary, fontSize: 11, letterSpacing: 2, marginTop: spacing.md, fontWeight: "700", textAlign: "center" },
