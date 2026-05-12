@@ -58,6 +58,15 @@ export default function Home() {
           <Text style={styles.greeting}>HOLA,</Text>
           <Text style={styles.name}>{user?.full_name?.toUpperCase() || user?.username?.toUpperCase()}</Text>
           <Text style={styles.tagline}>LISTO PARA ENTRENAR?</Text>
+          {user?.membership_expiration_date ? (
+            <View style={styles.membershipChip} testID="home-membership-date">
+              <Ionicons name="shield-checkmark" size={14} color={colors.green} />
+              <Text style={styles.membershipLabel}>MEMBRESÍA VENCE</Text>
+              <Text style={styles.membershipDate}>
+                {new Date(user.membership_expiration_date).toLocaleDateString("es-ES", { year: "numeric", month: "short", day: "2-digit" })}
+              </Text>
+            </View>
+          ) : null}
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
@@ -122,6 +131,13 @@ const styles = StyleSheet.create({
   greeting: { color: colors.textSecondary, fontSize: 12, letterSpacing: 2, fontWeight: "700" },
   name: { color: colors.textPrimary, fontSize: 28, fontWeight: "900", letterSpacing: -0.5, marginTop: 2 },
   tagline: { color: colors.red, fontSize: 13, letterSpacing: 1.5, fontWeight: "800", marginTop: 4 },
+  membershipChip: {
+    flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start",
+    backgroundColor: "rgba(52,199,89,0.1)", paddingHorizontal: 12, paddingVertical: 8,
+    borderRadius: radius.pill, borderWidth: 1, borderColor: "rgba(52,199,89,0.3)", marginTop: spacing.md,
+  },
+  membershipLabel: { color: colors.green, fontSize: 10, fontWeight: "900", letterSpacing: 1 },
+  membershipDate: { color: colors.textPrimary, fontSize: 11, fontWeight: "800", marginLeft: 2 },
   chipsRow: { paddingHorizontal: spacing.md, gap: 8, marginBottom: spacing.md },
   chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderSubtle, marginRight: 6 },
   chipActive: { backgroundColor: colors.red, borderColor: colors.red },

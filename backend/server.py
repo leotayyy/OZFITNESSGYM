@@ -176,7 +176,22 @@ async def login(body: LoginRequest):
     if not user or not verify_pw(body.password, user["password_hash"]):
         raise HTTPException(status_code=401, detail="Usuario o contraseña incorrectos")
     if not user.get("is_active", True):
-        raise HTTPException(status_code=403, detail="Cuenta desactivada")
+        raise HTTPException(status_code=403, detail="Cuenta desactivada. Contacta a recepción.")
+    # Block expired clients at login
+    if user.get("role") == "client":
+        exp_check = user.get("membership_expiration_date")
+        status_check = compute_membership_status(exp_check, user.get("is_active", True))
+        if status_check != "active":
+            raise HTTPException(
+                status_code=403,
+                detail={
+                    "code": "MEMBERSHIP_EXPIRED",
+                    "message": "Tu membresía ha vencido. Pasa por recepción para renovar tu plan y volver a entrenar.",
+                    "full_name": user.get("full_name", ""),
+                    "username": user.get("username", ""),
+                    "expiration_date": exp_check,
+                }
+            )
     token = create_token(user["username"], user["role"])
     exp = user.get("membership_expiration_date")
     return TokenResponse(
@@ -370,21 +385,20 @@ async def seed_data():
                 "video_url": video, "notes": notes,
             }
 
-        gif = lambda key: f"https://media.tenor.com/{key}.gif"
-        # We'll use known stable demo GIFs
+        # Reliable exercise demo images from Unsplash (Hevy-style cards — static images per exercise)
         videos = {
-            "bench": "https://media.tenor.com/zJVrFsLJqJUAAAAi/bench-press.gif",
-            "ohp": "https://media.tenor.com/B_3WZRGlz-MAAAAi/overhead-press.gif",
-            "squat": "https://media.tenor.com/3CGhdwSrSe0AAAAi/squat.gif",
-            "deadlift": "https://media.tenor.com/0YbCFRb0kjUAAAAi/deadlift.gif",
-            "pullup": "https://media.tenor.com/8VEz3a1c6dwAAAAi/pull-up.gif",
-            "row": "https://media.tenor.com/x7eUv3qDHl4AAAAi/barbell-row.gif",
-            "curl": "https://media.tenor.com/Wm2hUxLWG6sAAAAi/bicep-curl.gif",
-            "pushup": "https://media.tenor.com/29oZGy2yYRcAAAAi/push-up.gif",
-            "lunge": "https://media.tenor.com/9PVNTzqYLOIAAAAi/lunge.gif",
-            "plank": "https://media.tenor.com/qF1z1xJX2cIAAAAi/plank.gif",
-            "muscleup": "https://media.tenor.com/CYpQGSGYrxoAAAAi/muscle-up.gif",
-            "lpullover": "https://media.tenor.com/IpV3W6N_NSwAAAAi/lat-pullover.gif",
+            "bench": "https://images.unsplash.com/photo-1532029837206-abbe2b7620e3?w=400",
+            "ohp": "https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=400",
+            "squat": "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=400",
+            "deadlift": "https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=400",
+            "pullup": "https://images.unsplash.com/photo-1598266663439-2056e6900366?w=400",
+            "row": "https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?w=400",
+            "curl": "https://images.unsplash.com/photo-1581009137042-c552e485697a?w=400",
+            "pushup": "https://images.unsplash.com/photo-1530021232320-687d8e3dba54?w=400",
+            "lunge": "https://images.unsplash.com/photo-1434596922112-19c563067271?w=400",
+            "plank": "https://images.unsplash.com/photo-1601422407692-ec4eeec1d9b3?w=400",
+            "muscleup": "https://images.unsplash.com/photo-1599058917212-d750089bc07e?w=400",
+            "lpullover": "https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=400",
         }
 
         routines = [
