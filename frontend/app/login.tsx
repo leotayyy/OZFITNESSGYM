@@ -63,9 +63,9 @@ export default function Login() {
         <View style={styles.content}>
           <View style={styles.brandRow}>
             <Ionicons name="barbell" size={42} color={colors.red} />
-            <Text style={styles.logo}>IRON CLUB</Text>
+            <Text style={styles.logo}>OZ FITNESS</Text>
           </View>
-          <Text style={styles.tagline}>MEMBRESÍA PRIVADA · ENTRENAMIENTO ELITE</Text>
+          <Text style={styles.tagline}>OZ FITNESS GYM · ENTRENAMIENTO ELITE</Text>
 
           {expired ? (
             <View style={styles.alertCard} testID="expired-alert">

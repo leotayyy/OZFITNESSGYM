@@ -508,7 +508,7 @@ logger = logging.getLogger(__name__)
 @app.on_event("startup")
 async def on_startup():
     await seed_data()
-    logger.info("Iron Club API ready")
+    logger.info("Oz Fitness Gym API ready")
 
 @app.on_event("shutdown")
 async def shutdown_db_client():

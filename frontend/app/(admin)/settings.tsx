@@ -32,7 +32,7 @@ export default function Settings() {
           <Text style={styles.sectionLabel}>CUENTA</Text>
           <Item icon="person" label="Usuario" value={user?.username} />
           <Item icon="shield-checkmark" label="Rol" value={user?.role?.toUpperCase()} />
-          <Item icon="business" label="Gimnasio" value="Iron Club" />
+          <Item icon="business" label="Gimnasio" value="Oz Fitness Gym" />
         </View>
 
         <View style={styles.card}>
