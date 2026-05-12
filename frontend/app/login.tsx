@@ -84,16 +84,7 @@ export default function Login() {
                 <Text style={styles.dateValue} testID="expired-date">{formatDate(expired.expiration_date)}</Text>
               </View>
 
-              <TouchableOpacity
-                testID="contact-reception-btn"
-                style={styles.alertCta}
-                onPress={() => Linking.openURL("https://wa.me/?text=Hola,%20quiero%20renovar%20mi%20membres%C3%ADa%20en%20Iron%20Club")}
-              >
-                <Ionicons name="logo-whatsapp" size={18} color="#fff" />
-                <Text style={styles.alertCtaText}>CONTACTAR RECEPCIÓN</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity onPress={reset} style={styles.tryAgain}>
+              <TouchableOpacity onPress={reset} style={[styles.tryAgain, { marginTop: spacing.lg }]}>
                 <Text style={styles.tryAgainText}>VOLVER AL LOGIN</Text>
               </TouchableOpacity>
             </View>
