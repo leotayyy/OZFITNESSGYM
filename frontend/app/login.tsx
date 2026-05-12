@@ -61,14 +61,17 @@ export default function Login() {
         style={styles.kbd}
       >
         <View style={styles.content}>
-          <View style={styles.brandRow}>
-            <Image
-              source={require("../assets/images/oz-fitness-logo.png")}
-              style={styles.logoImg}
-              resizeMode="contain"
-            />
+          <View style={styles.brandWrap}>
+            <View style={styles.logoFrame}>
+              <Image
+                source={require("../assets/images/oz-fitness-logo.png")}
+                style={styles.logoImg}
+                resizeMode="contain"
+              />
+            </View>
+            <View style={styles.divider} />
+            <Text style={styles.tagline}>OZ FITNESS GYM · ENTRENAMIENTO ELITE</Text>
           </View>
-          <Text style={styles.tagline}>OZ FITNESS GYM · ENTRENAMIENTO ELITE</Text>
 
           {expired ? (
             <View style={styles.alertCard} testID="expired-alert">
@@ -143,10 +146,19 @@ const styles = StyleSheet.create({
   overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(10,10,10,0.7)" },
   kbd: { flex: 1 },
   content: { flex: 1, justifyContent: "center", padding: spacing.lg },
+  brandWrap: { alignItems: "center", marginBottom: spacing.xl },
+  logoFrame: {
+    width: 280, height: 140, alignItems: "center", justifyContent: "center",
+    backgroundColor: "rgba(0,0,0,0.55)", borderRadius: radius.lg,
+    borderWidth: 1, borderColor: colors.borderSubtle,
+    shadowColor: colors.red, shadowOpacity: 0.45, shadowRadius: 24, shadowOffset: { width: 0, height: 0 },
+    elevation: 8,
+  },
+  logoImg: { width: "85%", height: "85%" },
+  divider: { width: 60, height: 2, backgroundColor: colors.red, marginTop: spacing.md, borderRadius: 1 },
   brandRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginBottom: spacing.sm },
-  logoImg: { width: 240, height: 80, alignSelf: "flex-start" },
   logo: { color: colors.textPrimary, fontSize: 38, fontWeight: "900", letterSpacing: -1 },
-  tagline: { color: colors.textSecondary, fontSize: 11, letterSpacing: 2, marginBottom: spacing.xl, fontWeight: "700" },
+  tagline: { color: colors.textSecondary, fontSize: 11, letterSpacing: 2, marginTop: spacing.md, fontWeight: "700", textAlign: "center" },
   form: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.borderSubtle },
   label: { color: colors.textSecondary, fontSize: 11, letterSpacing: 1.5, fontWeight: "700", marginBottom: spacing.sm },
   input: {
