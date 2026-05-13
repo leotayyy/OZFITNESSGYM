@@ -58,6 +58,7 @@ class UserCreate(BaseModel):
     membership_expiration_date: Optional[str] = None  # ISO date string
 
 class UserUpdate(BaseModel):
+    username: Optional[str] = None
     full_name: Optional[str] = None
     password: Optional[str] = None
     membership_type: Optional[Literal["weekly", "monthly", "yearly"]] = None
@@ -362,9 +363,20 @@ async def update_user(user_id: str, body: UserUpdate, _: dict = Depends(require_
     if not user:
         raise HTTPException(status_code=404, detail="No encontrado")
     update = {}
+    if body.username is not None:
+        new_username = body.username.lower().strip()
+        if len(new_username) < 3:
+            raise HTTPException(status_code=400, detail="Usuario mínimo 3 caracteres")
+        if new_username != user["username"]:
+            existing = await db.users.find_one({"username": new_username})
+            if existing:
+                raise HTTPException(status_code=400, detail="Ese usuario ya existe")
+            update["username"] = new_username
     if body.full_name is not None:
         update["full_name"] = body.full_name
     if body.password:
+        if len(body.password) < 4:
+            raise HTTPException(status_code=400, detail="Contraseña mínimo 4 caracteres")
         update["password_hash"] = hash_pw(body.password)
     if body.membership_type is not None:
         update["membership_type"] = body.membership_type

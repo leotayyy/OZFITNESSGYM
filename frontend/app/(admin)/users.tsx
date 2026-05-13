@@ -122,9 +122,15 @@ export default function Users() {
     }
     try {
       if (modal.user) {
-        const body: any = { full_name: fName, membership_type: fType, is_active: fActive };
+        const body: any = { full_name: fName, is_active: fActive };
+        if (modal.user.role === "client") {
+          body.membership_type = fType;
+          if (resolvedExpiration) body.membership_expiration_date = resolvedExpiration;
+        }
+        if (fUsername.trim().toLowerCase() !== modal.user.username) {
+          body.username = fUsername.trim().toLowerCase();
+        }
         if (fPassword) body.password = fPassword;
-        if (resolvedExpiration) body.membership_expiration_date = resolvedExpiration;
         await api.put(`/users/${modal.user.id}`, body);
       } else {
         if (!fPassword) { Alert.alert("Falta info", "La contraseña es obligatoria"); setSaving(false); return; }
@@ -231,9 +237,8 @@ export default function Users() {
             <Text style={styles.label}>USUARIO</Text>
             <TextInput
               testID="form-username"
-              style={[styles.input, modal.user && { opacity: 0.6 }]}
+              style={styles.input}
               autoCapitalize="none"
-              editable={!modal.user}
               value={fUsername}
               onChangeText={setFUsername}
               placeholder="ej. carlos"
