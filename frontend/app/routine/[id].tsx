@@ -131,17 +131,6 @@ export default function RoutineDetail() {
         <Text style={styles.sectionTitle}>EJERCICIOS</Text>
         {routine.exercises.map((e, i) => <ExerciseCard key={e.id || i} e={e} idx={i} />)}
       </ScrollView>
-
-      <View style={styles.startBar}>
-        <TouchableOpacity
-          testID="start-workout-button"
-          style={[styles.startBtn, started && { backgroundColor: colors.green }]}
-          onPress={() => setStarted(s => !s)}
-        >
-          <Ionicons name={started ? "checkmark" : "play"} size={22} color="#fff" />
-          <Text style={styles.startBtnText}>{started ? "ENTRENANDO" : "INICIAR ENTRENAMIENTO"}</Text>
-        </TouchableOpacity>
-      </View>
     </SafeAreaView>
   );
 }

@@ -62,6 +62,7 @@ export default function Users() {
   const [fUsername, setFUsername] = useState("");
   const [fName, setFName] = useState("");
   const [fPassword, setFPassword] = useState("");
+  const [fRole, setFRole] = useState<"client" | "admin">("client");
   const [fType, setFType] = useState<"weekly" | "monthly" | "yearly">("monthly");
   const [fActive, setFActive] = useState(true);
   const [extendDays, setExtendDays] = useState<number>(30);
@@ -87,7 +88,7 @@ export default function Users() {
   const openCreate = () => {
     setModal({ open: true });
     setFUsername(""); setFName(""); setFPassword("1234"); setFType("monthly"); setFActive(true);
-    setExtendDays(30); setCustomDays(""); setExactDate("");
+    setExtendDays(30); setCustomDays(""); setExactDate(""); setFRole("client");
   };
   const openEdit = (u: User) => {
     setModal({ open: true, user: u });
@@ -245,6 +246,21 @@ export default function Users() {
             <Text style={styles.label}>{modal.user ? "NUEVA CONTRASEÑA (opcional)" : "CONTRASEÑA"}</Text>
             <TextInput testID="form-password" style={styles.input} value={fPassword} onChangeText={setFPassword} secureTextEntry placeholder="••••" placeholderTextColor={colors.textTertiary} />
 
+            {!modal.user && (
+              <>
+                <Text style={styles.label}>ROL</Text>
+                <View style={styles.pillRow}>
+                  <TouchableOpacity onPress={() => setFRole("client")} style={[styles.pill, fRole === "client" && styles.pillActive]} testID="role-client">
+                    <Text style={[styles.pillText, fRole === "client" && styles.pillTextActive]}>CLIENTE</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => setFRole("admin")} style={[styles.pill, fRole === "admin" && styles.pillActive]} testID="role-admin">
+                    <Text style={[styles.pillText, fRole === "admin" && styles.pillTextActive]}>ADMIN</Text>
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
+
+            {(modal.user || fRole === "client") && (<>
             <Text style={styles.label}>TIPO DE MEMBRESÍA</Text>
             <View style={styles.pillRow}>
               {MEMBERSHIPS.map((m) => (
@@ -316,6 +332,7 @@ export default function Users() {
                 <Text style={styles.errorPreview}>Formato inválido. Usa DD/MM/AAAA</Text>
               )
             ) : null}
+            </>)}
 
             {modal.user && (
               <TouchableOpacity onPress={() => setFActive(!fActive)} style={styles.toggle}>

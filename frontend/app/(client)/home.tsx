@@ -54,6 +54,21 @@ export default function Home() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.red} />}
         contentContainerStyle={{ paddingBottom: 80 }}
       >
+        <View style={styles.heroBanner}>
+          <ImageBackground
+            source={{ uri: "https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=1200" }}
+            style={styles.heroImg}
+            imageStyle={{ borderRadius: radius.lg }}
+          >
+            <View style={styles.heroOverlay} />
+            <View style={styles.heroContent}>
+              <Text style={styles.heroEyebrow}>OZ FITNESS GYM</Text>
+              <Text style={styles.heroBigTitle}>FORJA{"\n"}TU MEJOR VERSIÓN</Text>
+              <View style={styles.heroDivider} />
+            </View>
+          </ImageBackground>
+        </View>
+
         <View style={styles.header}>
           <Text style={styles.greeting}>HOLA,</Text>
           <Text style={styles.name}>{user?.full_name?.toUpperCase() || user?.username?.toUpperCase()}</Text>
@@ -127,6 +142,13 @@ export default function Home() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
+  heroBanner: { marginHorizontal: spacing.md, marginTop: spacing.md, marginBottom: spacing.md },
+  heroImg: { height: 200, borderRadius: radius.lg, overflow: "hidden", justifyContent: "flex-end" },
+  heroOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(10,10,10,0.55)", borderRadius: radius.lg },
+  heroContent: { padding: spacing.lg },
+  heroEyebrow: { color: colors.red, fontSize: 11, letterSpacing: 2.5, fontWeight: "900", marginBottom: 6 },
+  heroBigTitle: { color: colors.textPrimary, fontSize: 26, fontWeight: "900", letterSpacing: -0.5, lineHeight: 30 },
+  heroDivider: { width: 50, height: 3, backgroundColor: colors.red, marginTop: spacing.sm, borderRadius: 2 },
   header: { padding: spacing.lg, paddingBottom: spacing.md },
   greeting: { color: colors.textSecondary, fontSize: 12, letterSpacing: 2, fontWeight: "700" },
   name: { color: colors.textPrimary, fontSize: 28, fontWeight: "900", letterSpacing: -0.5, marginTop: 2 },

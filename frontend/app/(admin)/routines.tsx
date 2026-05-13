@@ -68,11 +68,22 @@ export default function Routines() {
     setSaving(false);
   };
 
-  const remove = (r: Routine) => {
-    Alert.alert("Eliminar", `¿Eliminar "${r.name}"?`, [
-      { text: "Cancelar", style: "cancel" },
-      { text: "Eliminar", style: "destructive", onPress: async () => { await api.delete(`/routines/${r.id}`); load(); } },
-    ]);
+  const [confirmDelete, setConfirmDelete] = useState<Routine | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const askRemove = (r: Routine) => setConfirmDelete(r);
+  const doRemove = async () => {
+    if (!confirmDelete) return;
+    setDeleting(true);
+    try {
+      await api.delete(`/routines/${confirmDelete.id}`);
+      setConfirmDelete(null);
+      setModal({ open: false });
+      load();
+    } catch (e: any) {
+      Alert.alert("Error", e?.response?.data?.detail || "No se pudo eliminar");
+    }
+    setDeleting(false);
   };
 
   const updateEx = (i: number, key: keyof Exercise, val: any) => {
@@ -109,13 +120,18 @@ export default function Routines() {
           contentContainerStyle={{ padding: spacing.md, paddingBottom: 100 }}
           ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
           renderItem={({ item }) => (
-            <TouchableOpacity style={styles.routineRow} onPress={() => openEdit(item)} onLongPress={() => remove(item)} testID={`routine-${item.id}`}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.routineName}>{item.name}</Text>
-                <Text style={styles.routineMeta}>{item.level} · {item.split} · {item.exercises?.length || 0} ejercicios</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
-            </TouchableOpacity>
+            <View style={styles.routineRow} testID={`routine-${item.id}`}>
+              <TouchableOpacity style={styles.routineMain} onPress={() => openEdit(item)}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.routineName}>{item.name}</Text>
+                  <Text style={styles.routineMeta}>{item.level} · {item.split} · {item.exercises?.length || 0} ejercicios</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.deleteIcon} onPress={() => askRemove(item)} testID={`delete-routine-${item.id}`}>
+                <Ionicons name="trash-outline" size={18} color={colors.red} />
+              </TouchableOpacity>
+            </View>
           )}
           ListEmptyComponent={<Text style={styles.empty}>Sin rutinas. Toca NUEVA.</Text>}
         />
@@ -162,10 +178,15 @@ export default function Routines() {
                     </TouchableOpacity>
                   </View>
                   <TextInput style={styles.input} placeholder="Nombre ejercicio" placeholderTextColor={colors.textTertiary} value={e.name} onChangeText={v => updateEx(i, "name", v)} />
-                  <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
-                    <TextInput style={[styles.input, { flex: 1 }]} keyboardType="numeric" placeholder="Sets" placeholderTextColor={colors.textTertiary} value={String(e.sets)} onChangeText={v => updateEx(i, "sets", parseInt(v) || 0)} />
-                    <TextInput style={[styles.input, { flex: 1 }]} placeholder="Reps" placeholderTextColor={colors.textTertiary} value={e.reps} onChangeText={v => updateEx(i, "reps", v)} />
-                    <TextInput style={[styles.input, { flex: 1 }]} keyboardType="numeric" placeholder="Rest" placeholderTextColor={colors.textTertiary} value={String(e.rest_seconds)} onChangeText={v => updateEx(i, "rest_seconds", parseInt(v) || 0)} />
+                  <View style={styles.metricLabelsRow}>
+                    <Text style={styles.metricLabel}>SERIES</Text>
+                    <Text style={styles.metricLabel}>REPETICIONES</Text>
+                    <Text style={styles.metricLabel}>DESCANSO (s)</Text>
+                  </View>
+                  <View style={{ flexDirection: "row", gap: 8, marginTop: 4 }}>
+                    <TextInput style={[styles.input, { flex: 1 }]} keyboardType="numeric" placeholder="3" placeholderTextColor={colors.textTertiary} value={String(e.sets)} onChangeText={v => updateEx(i, "sets", parseInt(v) || 0)} />
+                    <TextInput style={[styles.input, { flex: 1 }]} placeholder="10-12" placeholderTextColor={colors.textTertiary} value={e.reps} onChangeText={v => updateEx(i, "reps", v)} />
+                    <TextInput style={[styles.input, { flex: 1 }]} keyboardType="numeric" placeholder="60" placeholderTextColor={colors.textTertiary} value={String(e.rest_seconds)} onChangeText={v => updateEx(i, "rest_seconds", parseInt(v) || 0)} />
                   </View>
                   <TextInput style={[styles.input, { marginTop: 8 }]} placeholder="URL video/GIF (opcional)" placeholderTextColor={colors.textTertiary} value={e.video_url || ""} onChangeText={v => updateEx(i, "video_url", v)} />
                   <TextInput style={[styles.input, { marginTop: 8 }]} placeholder="Notas (opcional)" placeholderTextColor={colors.textTertiary} value={e.notes || ""} onChangeText={v => updateEx(i, "notes", v)} />
@@ -186,6 +207,28 @@ export default function Routines() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      <Modal visible={!!confirmDelete} transparent animationType="fade" onRequestClose={() => setConfirmDelete(null)}>
+        <View style={styles.confirmBg}>
+          <View style={styles.confirmCard}>
+            <View style={styles.confirmIcon}>
+              <Ionicons name="warning" size={32} color={colors.red} />
+            </View>
+            <Text style={styles.confirmTitle}>ELIMINAR RUTINA</Text>
+            <Text style={styles.confirmBody}>
+              ¿Estás seguro de eliminar "<Text style={{ color: colors.textPrimary, fontWeight: "900" }}>{confirmDelete?.name}</Text>"?{"\n"}Esta acción no se puede deshacer.
+            </Text>
+            <View style={styles.confirmActions}>
+              <TouchableOpacity style={[styles.confirmBtn, styles.confirmCancel]} onPress={() => setConfirmDelete(null)}>
+                <Text style={styles.confirmCancelText}>CANCELAR</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.confirmBtn, styles.confirmDelete, deleting && { opacity: 0.6 }]} onPress={doRemove} disabled={deleting} testID="confirm-delete-routine-button">
+                {deleting ? <ActivityIndicator color="#fff" /> : <Text style={styles.confirmDeleteText}>ELIMINAR</Text>}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -201,7 +244,9 @@ const styles = StyleSheet.create({
   chipActive: { backgroundColor: colors.red, borderColor: colors.red },
   chipText: { color: colors.textSecondary, fontWeight: "700", fontSize: 11, letterSpacing: 1 },
   chipTextActive: { color: "#fff" },
-  routineRow: { flexDirection: "row", alignItems: "center", backgroundColor: colors.surface, padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.borderSubtle, borderLeftWidth: 3, borderLeftColor: colors.red },
+  routineRow: { flexDirection: "row", alignItems: "center", backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.borderSubtle, borderLeftWidth: 3, borderLeftColor: colors.red, overflow: "hidden" },
+  routineMain: { flex: 1, flexDirection: "row", alignItems: "center", padding: spacing.md },
+  deleteIcon: { paddingHorizontal: spacing.md, paddingVertical: spacing.md, alignSelf: "stretch", alignItems: "center", justifyContent: "center", borderLeftWidth: 1, borderLeftColor: colors.borderSubtle, backgroundColor: "rgba(255,59,48,0.05)" },
   routineName: { color: colors.textPrimary, fontSize: 16, fontWeight: "800" },
   routineMeta: { color: colors.textSecondary, fontSize: 12, marginTop: 4 },
   empty: { color: colors.textTertiary, textAlign: "center", marginTop: 60 },
@@ -224,4 +269,17 @@ const styles = StyleSheet.create({
   primaryBtnText: { color: "#fff", fontWeight: "900", letterSpacing: 1.2 },
   cancelBtn: { padding: spacing.md, alignItems: "center" },
   cancelText: { color: colors.textTertiary, fontWeight: "700" },
+  metricLabelsRow: { flexDirection: "row", gap: 8, marginTop: 10 },
+  metricLabel: { flex: 1, color: colors.textSecondary, fontSize: 10, letterSpacing: 1.2, fontWeight: "700" },
+  confirmBg: { flex: 1, backgroundColor: "rgba(0,0,0,0.8)", alignItems: "center", justifyContent: "center", padding: spacing.lg },
+  confirmCard: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg, width: "100%", maxWidth: 360, borderWidth: 1, borderColor: colors.red, alignItems: "center" },
+  confirmIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.redGlow, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: colors.red, marginBottom: spacing.md },
+  confirmTitle: { color: colors.red, fontSize: 16, fontWeight: "900", letterSpacing: 1.5 },
+  confirmBody: { color: colors.textSecondary, fontSize: 14, textAlign: "center", marginTop: spacing.sm, lineHeight: 20 },
+  confirmActions: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.lg, alignSelf: "stretch" },
+  confirmBtn: { flex: 1, paddingVertical: spacing.md, borderRadius: radius.md, alignItems: "center" },
+  confirmCancel: { backgroundColor: colors.surfaceElevated, borderWidth: 1, borderColor: colors.borderSubtle },
+  confirmCancelText: { color: colors.textPrimary, fontWeight: "800", letterSpacing: 1 },
+  confirmDelete: { backgroundColor: colors.red },
+  confirmDeleteText: { color: "#fff", fontWeight: "900", letterSpacing: 1.2 },
 });

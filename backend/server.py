@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, status
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, status, Request
 from fastapi.security import OAuth2PasswordBearer
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
@@ -7,8 +7,9 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field
-from typing import List, Optional, Literal
+from typing import List, Optional, Literal, Dict
 import uuid
+from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from passlib.context import CryptContext
 from jose import JWTError, jwt
@@ -52,7 +53,8 @@ class UserCreate(BaseModel):
     username: str
     password: str
     full_name: str
-    membership_type: Literal["weekly", "monthly", "yearly"] = "monthly"
+    role: Literal["admin", "client"] = "client"
+    membership_type: Optional[Literal["weekly", "monthly", "yearly"]] = "monthly"
     membership_expiration_date: Optional[str] = None  # ISO date string
 
 class UserUpdate(BaseModel):
@@ -169,12 +171,92 @@ async def require_active_client(user: dict = Depends(get_current_user)) -> dict:
     return user
 
 
+# ============ BRUTE FORCE PROTECTION ============
+MAX_ATTEMPTS = 5
+LOCKOUT_WINDOW_MIN = 15
+_failed_attempts: Dict[str, List[datetime]] = defaultdict(list)
+
+def _prune_attempts(key: str) -> List[datetime]:
+    cutoff = datetime.now(timezone.utc) - timedelta(minutes=LOCKOUT_WINDOW_MIN)
+    _failed_attempts[key] = [t for t in _failed_attempts[key] if t > cutoff]
+    return _failed_attempts[key]
+
+def check_lockout(key: str):
+    attempts = _prune_attempts(key)
+    if len(attempts) >= MAX_ATTEMPTS:
+        oldest = attempts[0]
+        retry_in = int((oldest + timedelta(minutes=LOCKOUT_WINDOW_MIN) - datetime.now(timezone.utc)).total_seconds() / 60) + 1
+        raise HTTPException(
+            status_code=429,
+            detail=f"Demasiados intentos fallidos. Intenta nuevamente en {retry_in} minutos."
+        )
+
+def record_failure(key: str):
+    _failed_attempts[key].append(datetime.now(timezone.utc))
+
+def clear_failures(key: str):
+    _failed_attempts.pop(key, None)
+
+
 # ============ AUTH ============
+@api_router.get("/auth/has-admin")
+async def has_admin():
+    """Open endpoint — returns True if at least one admin user exists.
+    Used by frontend to determine whether to show the initial setup flow."""
+    exists = await db.users.find_one({"role": "admin"}, {"_id": 0, "id": 1}) is not None
+    return {"has_admin": exists}
+
+
+class SetupAdminRequest(BaseModel):
+    username: str
+    password: str
+    full_name: Optional[str] = None
+
+@api_router.post("/auth/setup", response_model=TokenResponse)
+async def setup_first_admin(body: SetupAdminRequest):
+    """Open endpoint — only works if NO admin exists yet. Used for initial gym setup."""
+    existing_admin = await db.users.find_one({"role": "admin"})
+    if existing_admin:
+        raise HTTPException(status_code=400, detail="El sistema ya tiene un administrador configurado")
+    username = body.username.lower().strip()
+    if len(username) < 3:
+        raise HTTPException(status_code=400, detail="El usuario debe tener al menos 3 caracteres")
+    if len(body.password) < 4:
+        raise HTTPException(status_code=400, detail="La contraseña debe tener al menos 4 caracteres")
+    if await db.users.find_one({"username": username}):
+        raise HTTPException(status_code=400, detail="Ese usuario ya existe")
+    doc = {
+        "id": str(uuid.uuid4()),
+        "username": username,
+        "password_hash": hash_pw(body.password),
+        "full_name": body.full_name or username,
+        "role": "admin",
+        "is_active": True,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.users.insert_one(doc)
+    token = create_token(doc["username"], "admin")
+    return TokenResponse(
+        access_token=token, role="admin", username=doc["username"],
+        full_name=doc["full_name"], membership_status="n/a",
+    )
+
+
 @api_router.post("/auth/login", response_model=TokenResponse)
-async def login(body: LoginRequest):
-    user = await db.users.find_one({"username": body.username.lower().strip()}, {"_id": 0})
+async def login(body: LoginRequest, request: Request):
+    username = body.username.lower().strip()
+    ip = request.client.host if request.client else "unknown"
+    lockout_key = f"{username}:{ip}"
+    check_lockout(lockout_key)
+
+    user = await db.users.find_one({"username": username}, {"_id": 0})
     if not user or not verify_pw(body.password, user["password_hash"]):
-        raise HTTPException(status_code=401, detail="Usuario o contraseña incorrectos")
+        record_failure(lockout_key)
+        attempts_left = MAX_ATTEMPTS - len(_failed_attempts[lockout_key])
+        detail = "Usuario o contraseña incorrectos"
+        if attempts_left <= 2 and attempts_left > 0:
+            detail += f" ({attempts_left} intento{'s' if attempts_left != 1 else ''} restante{'s' if attempts_left != 1 else ''})"
+        raise HTTPException(status_code=401, detail=detail)
     if not user.get("is_active", True):
         raise HTTPException(status_code=403, detail="Cuenta desactivada. Contacta a recepción.")
     # Block expired clients at login
@@ -192,6 +274,7 @@ async def login(body: LoginRequest):
                     "expiration_date": exp_check,
                 }
             )
+    clear_failures(lockout_key)
     token = create_token(user["username"], user["role"])
     exp = user.get("membership_expiration_date")
     return TokenResponse(
@@ -239,7 +322,7 @@ async def change_credentials(body: ChangeCredentialsRequest, user: dict = Depend
 # ============ ADMIN: USERS ============
 @api_router.get("/users", response_model=List[UserOut])
 async def list_users(search: Optional[str] = None, _: dict = Depends(require_admin)):
-    query = {"role": "client"}
+    query = {}
     if search:
         query["$or"] = [
             {"username": {"$regex": search, "$options": "i"}},
@@ -295,8 +378,17 @@ async def update_user(user_id: str, body: UserUpdate, _: dict = Depends(require_
     return user_to_out(fresh)
 
 @api_router.delete("/users/{user_id}")
-async def delete_user(user_id: str, _: dict = Depends(require_admin)):
-    res = await db.users.delete_one({"id": user_id, "role": "client"})
+async def delete_user(user_id: str, current: dict = Depends(require_admin)):
+    target = await db.users.find_one({"id": user_id})
+    if not target:
+        raise HTTPException(status_code=404, detail="No encontrado")
+    if target.get("role") == "admin":
+        admin_count = await db.users.count_documents({"role": "admin"})
+        if admin_count <= 1:
+            raise HTTPException(status_code=400, detail="No puedes eliminar el último administrador")
+        if target.get("id") == current.get("id"):
+            raise HTTPException(status_code=400, detail="No puedes eliminar tu propia cuenta")
+    res = await db.users.delete_one({"id": user_id})
     if res.deleted_count == 0:
         raise HTTPException(status_code=404, detail="No encontrado")
     return {"ok": True}
@@ -367,18 +459,9 @@ async def delete_routine(routine_id: str, _: dict = Depends(require_admin)):
 
 # ============ SEED ============
 async def seed_data():
-    # Admin only (idempotent)
-    if not await db.users.find_one({"username": "admin"}):
-        await db.users.insert_one({
-            "id": str(uuid.uuid4()),
-            "username": "admin",
-            "password_hash": hash_pw("admin123"),
-            "full_name": "Recepcionista",
-            "role": "admin",
-            "is_active": True,
-            "created_at": datetime.now(timezone.utc).isoformat(),
-        })
-        logging.info("Admin seeded")
+    # Admin seed REMOVED — the receptionist creates their own admin via /api/auth/setup
+    # on first run. Once an admin exists, deleting it requires another admin to exist.
+    pass
 
 
 # ============ APP ============

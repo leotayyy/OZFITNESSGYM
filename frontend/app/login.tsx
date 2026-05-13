@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView,
   Platform, ActivityIndicator, ImageBackground, Linking, Image,
@@ -6,6 +6,7 @@ import {
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../src/AuthContext";
+import { api, saveToken } from "../src/api";
 import { colors, spacing, radius } from "../src/theme";
 
 type ExpiredInfo = { full_name?: string; username?: string; expiration_date?: string; message: string };
@@ -17,12 +18,29 @@ function formatDate(iso?: string) {
 
 export default function Login() {
   const router = useRouter();
-  const { signIn } = useAuth();
+  const { signIn, refresh } = useAuth();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [expired, setExpired] = useState<ExpiredInfo | null>(null);
+  const [needsSetup, setNeedsSetup] = useState<boolean | null>(null);
+  // setup form fields
+  const [setupUsername, setSetupUsername] = useState("");
+  const [setupPassword, setSetupPassword] = useState("");
+  const [setupName, setSetupName] = useState("");
+  const [setupConfirm, setSetupConfirm] = useState("");
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const { data } = await api.get("/auth/has-admin");
+        setNeedsSetup(!data.has_admin);
+      } catch {
+        setNeedsSetup(false);
+      }
+    })();
+  }, []);
 
   const handleSignIn = async () => {
     setError(""); setExpired(null);
@@ -48,6 +66,27 @@ export default function Login() {
   };
 
   const reset = () => { setExpired(null); setUsername(""); setPassword(""); };
+
+  const handleSetup = async () => {
+    setError("");
+    if (!setupUsername.trim() || setupUsername.trim().length < 3) { setError("Usuario mínimo 3 caracteres"); return; }
+    if (!setupPassword || setupPassword.length < 4) { setError("Contraseña mínimo 4 caracteres"); return; }
+    if (setupPassword !== setupConfirm) { setError("Las contraseñas no coinciden"); return; }
+    setLoading(true);
+    try {
+      const { data } = await api.post("/auth/setup", {
+        username: setupUsername.trim().toLowerCase(),
+        password: setupPassword,
+        full_name: setupName.trim() || setupUsername.trim(),
+      });
+      await saveToken(data.access_token);
+      await refresh();
+      router.replace("/(admin)/dashboard");
+    } catch (e: any) {
+      setError(e?.response?.data?.detail || "No se pudo crear admin");
+    }
+    setLoading(false);
+  };
 
   return (
     <ImageBackground
@@ -199,4 +238,7 @@ const styles = StyleSheet.create({
   alertCtaText: { color: "#fff", fontWeight: "900", letterSpacing: 1.3, fontSize: 13 },
   tryAgain: { padding: spacing.md, marginTop: 4 },
   tryAgainText: { color: colors.textTertiary, fontWeight: "700", letterSpacing: 1.2, fontSize: 12 },
+  setupTitle: { color: colors.textPrimary, fontSize: 18, fontWeight: "900", letterSpacing: 1, marginTop: 8 },
+  setupBody: { color: colors.textSecondary, fontSize: 12, textAlign: "center", marginTop: 6 },
 });
+
