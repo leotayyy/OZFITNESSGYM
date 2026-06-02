@@ -1,4 +1,3 @@
-"""Iron Club API backend tests"""
 import os
 import pytest
 import requests
